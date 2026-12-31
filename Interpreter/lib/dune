@@ -1,4 +1,4 @@
 (library
  (name Interpreter)
  (public_name Interpreter)
- (modules typedefs mathdef))
+ (modules eval mathdef types lexer parser ast infer))

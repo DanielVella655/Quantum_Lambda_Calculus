@@ -1,8 +1,12 @@
 open Complex
+
+(* commonly used constants *)
 let c0 = {re = 0.0; im = 0.0} (* complex 0 *)
 let q0 = [|{re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}|]  (* quantum 0 *)
 let q1 = [|{re = 0.0; im = 0.0}; {re = 1.0; im = 0.0}|]  (* quantum 1 *)
+let inv_sqrt2 = 1.0 /. (Float.sqrt 2.0)
 
+(* standard types *)
 type m = Complex.t array array
 type v = Complex.t array
 
@@ -10,6 +14,51 @@ module QMatrix = struct
   let create rows cols : m =
     Array.make_matrix rows cols c0
   end
+
+(* quantum operators *)
+let h = [|
+  [|{re = inv_sqrt2; im = 0.0}; {re = inv_sqrt2; im = 0.0}|];
+  [|{re = inv_sqrt2; im = 0.0}; {re = -.inv_sqrt2; im = 0.0}|]
+|]
+
+let x = [|
+  [|{re = 0.0; im = 0.0}; {re = 1.0; im = 0.0}|];
+  [|{re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}|]
+|]
+
+let y = [|
+  [|{re = 0.0; im = 0.0}; {re = 0.0; im = -.1.0}|];
+  [|{re = 0.0; im = 1.0}; {re = 0.0; im = 0.0}|]
+|]
+
+let z = [|
+  [|{re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = -.1.0; im = 0.0}|]
+|]
+
+let s = [|
+  [|{re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = 0.0; im = 1.0}|]
+|]
+
+let t = [|
+  [|{re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = inv_sqrt2; im = inv_sqrt2}|]
+|]
+
+let cnot = [|
+  [|{re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 1.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+|]
+
+let swap = [|
+  [|{re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = 1.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}|];
+  [|{re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 0.0; im = 0.0}; {re = 1.0; im = 0.0}|];
+|]
 
 let mat_mul (a : m) (b : m) : m =
   (* c_ij = \sum_{k} a_ik * b_kj *)
@@ -78,3 +127,68 @@ let vec_kron_prod (a : v) (b : v) : v =
       done;
   res
 
+let apply_1d_gate (u: m) pos (q: v) : v =
+  let len = Array.length q in
+  let new_q = Array.copy q in
+  let mask = 1 lsl pos in
+
+  for k = 0 to (len - 1) do
+    if (k land mask = 0) then (
+      let (k0,k1) = (k, k lor mask) in
+      let vec = [| q.(k0); q.(k1) |] in
+      let res = mat_vec_mul u vec in
+
+      new_q.(k0) <- res.(0);
+      new_q.(k1) <- res.(1) )
+    done;
+
+  new_q
+
+let is_1d_gate str : bool =
+  match str with
+  | "H" | "X" | "Y" | "Z" | "S" | "T" -> true
+  | _ -> false
+
+let get_1d_gate str : m =
+  match str with
+  | "H" -> h
+  | "X" -> x
+  | "Y" -> y
+  | "Z" -> z
+  | "S" -> s
+  | "T" -> t
+  | _ -> invalid_arg "Undefined gate"
+
+let apply_2d_gate (u: m) (pos1, pos2) (q: v) : v =
+  (* pos1 is control and pos2 is *)
+  if pos1 = pos2 then invalid_arg "Two-qubit gate requires distinct qubits";
+  let len = Array.length q in
+  let new_q = Array.copy q in
+  let mask1 = 1 lsl pos1 in
+  let mask2 = 1 lsl pos2 in
+
+  for k = 0 to (len - 1) do
+    if ((k land mask1 = 0) && (k land mask2 = 0)) then (
+      let (k0, k1, k2, k3) = (k, k lor mask2, k lor mask1, k lor mask1 lor mask2) in (* 00, 01, 10, 11 *)
+      let vec = [| q.(k0); q.(k1); q.(k2); q.(k3)|] in
+      let res = mat_vec_mul u vec in
+
+      new_q.(k0) <- res.(0);
+      new_q.(k1) <- res.(1);
+      new_q.(k2) <- res.(2);
+      new_q.(k3) <- res.(3) )
+    done;
+
+  new_q
+
+let is_2d_gate str : bool =
+  match str with
+  | "CNOT" | "SWAP" -> true
+  | _ -> false
+
+
+let get_2d_gate str : m =
+  match str with
+  | "CNOT" -> cnot
+  | "SWAP" -> swap
+  | _ -> invalid_arg "Undefined gate"

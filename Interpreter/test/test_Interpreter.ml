@@ -1,4 +1,6 @@
-open Interpreter.Typedefs
+open Interpreter.Eval
+open Interpreter.Mathdef
+open Interpreter.Ast
 
 let test_str_of_expr () =
   let examples = [
@@ -73,7 +75,7 @@ let run_all_substitute_tests () =
     "x" (Var "b") (Match (Var "x", ("a", Var "x"), ("b", Pair(Var "x", Var "b"))));
 
 
-    
+
   run_substitute_test "Rec (Standard substitution)" 
     "x" y_val (Rec ("f", "v", App(Var "x", Var "v"), App(Var "f", Var "x")));
 
@@ -86,7 +88,12 @@ let run_all_substitute_tests () =
   run_substitute_test "Rec (Capture Avoidance f & v - rename f and v)" 
     "x" (Var "f") (Rec ("f", "v", App(Var "x", Var "f"), App(Var "x", Var "f")))
 
-let () = run_all_substitute_tests ()
+let example22 () = 
+  let c = Fun("_", App(Const "meas", App(Const "H", App(Const "new", Injr Unit)))) in
+  let m = Rec("f", "x", Match(App(c, Unit), ("_", App(Const "H", App(Var "f", Var "x"))), ("_", Var "x")), App(Var "f", Var "p")) in
+    print_endline (str_of_state (eval (q0, ["p"], m)))
+
+let() = example22()
 
 (* substitute "x" with (Const "5") in m *)
 (* let res = substitute "x" (Const "5") m in
