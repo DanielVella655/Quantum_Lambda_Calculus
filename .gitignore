@@ -1,0 +1,19 @@
+# Ignore everything in the root directory
+/*
+
+# Allow the Interpreter folder and all its contents
+!/Interpreter/
+
+# Keep the .gitignore file itself
+!/.gitignore
+
+# OCaml build artifacts
+_build/
+*.cmi
+*.cmo
+*.cmx
+*.o
+*.exe
+
+# macOS metadata
+.DS_Store
